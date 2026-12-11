@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 阻止搜尋引擎收錄此網頁 -->
+  <meta name="robots" content="noindex, nofollow" />
+  <title>系統入口</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    body { background: #f4f6f9; color: #1e293b; margin: 0; padding: 20px; }
+
+    /* 全畫面密碼鎖遮罩 */
+    #lockScreen {
+      position: fixed; inset: 0; background: #0f172a; z-index: 9999;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .lock-card {
+      background: #ffffff; padding: 28px 24px; border-radius: 12px;
+      width: 100%; max-width: 340px; text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    .lock-card h2 { margin: 0 0 8px 0; font-size: 18px; color: #0f172a; }
+    .lock-card p { margin: 0 0 16px 0; font-size: 13px; color: #64748b; }
+    .lock-card input {
+      width: 100%; padding: 10px 12px; font-size: 16px; text-align: center;
+      border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 12px; letter-spacing: 3px;
+    }
+    .lock-card button { width: 100%; padding: 10px; font-size: 15px; background: #2563eb; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .lock-card button:hover { background: #1d4ed8; }
+    .lock-err { color: #dc2626; font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+    /* 主程式容器（解鎖前隱藏） */
+    .container { display: none; max-width: 1180px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    h1 { font-size: 21px; margin: 0 0 18px 0; color: #0f172a; }
+
+    /* 兩行勾選區塊外框 */
+    .toggle-block { border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; background: #fff; }
+    .toggle-block.broad-style { border-color: #93c5fd; background: #f8fbff; }
+
+    .master-chk { width: 18px; height: 18px; vertical-align: middle; margin-right: 8px; cursor: pointer; accent-color: #2563eb; }
+    .master-title { font-size: 16px; font-weight: 700; color: #0f172a; vertical-align: middle; cursor: pointer; user-select: none; }
+    .master-hint { font-size: 13px; color: #64748b; margin-left: 12px; vertical-align: middle; }
+
+    .collapse-body { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+    .master-chk:checked ~ .collapse-body { display: block; }
+
+    /* 表單與按鈕 */
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+    .row:last-child { margin-bottom: 0; }
+    input[type="text"], input[type="number"], input[type="date"] {
+      padding: 9px 12px; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #1e293b;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, input[type="date"]:focus { outline: none; border-color: #2563eb; }
+    .grow { flex: 1; min-width: 240px; }
+
+    button { padding: 9px 20px; font-size: 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-blue:hover { background: #1d4ed8; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-dark:hover { background: #334155; }
+    .btn-green { background: #059669; color: #fff; }
+    .btn-green:hover { background: #047857; }
+    .btn-ghost { background: #f1f5f9; color: #475569; padding: 6px 12px; font-size: 13px; }
+    .btn-ghost:hover { background: #e2e8f0; }
+    .btn-mini { background: #e2e8f0; color: #334155; padding: 3px 9px; font-size: 12px; border-radius: 4px; }
+    .btn-mini:hover { background: #cbd5e1; }
+    .btn-page { background: #fff; color: #1e293b; border: 1px solid #cbd5e1; padding: 6px 14px; font-size: 13px; }
+    .btn-page:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; }
+    button:disabled { background: #cbd5e1; color: #64748b; border-color: #cbd5e1; cursor: not-allowed; }
+
+    /* 精準條件列（未輸入任何關鍵字時視覺提示鎖定） */
+    .filter-section { transition: opacity 0.2s ease; }
+    .filter-section.locked { opacity: 0.62; }
+    .filter-row { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0; border-top: 1px solid #f1f5f9; font-size: 14px; }
+    .filter-label { font-weight: 700; color: #0f172a; min-width: 82px; padding-top: 3px; }
+    .chk-group { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; flex: 1; }
+    .chk-group label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: #334155; user-select: none; }
+    .num-short { width: 135px; padding: 6px 10px !important; font-size: 13.5px !important; }
+    .date-short { width: 150px; padding: 6px 10px !important; font-size: 13.5px !important; }
+    .unit-input { width: 260px; padding: 6px 10px !important; font-size: 13.5px !important; }
+
+    /* 狀態列與統計 */
+    .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin: 16px 0 10px 0; }
+    .status { font-size: 14px; font-weight: 600; color: #1e293b; }
+    .stats { font-size: 13px; color: #475569; background: #f8fafc; padding: 6px 12px; border-radius: 6px; border: 1px solid #e2e8f0; }
+    mark { background: #fef08a; color: #b91c1c; padding: 0 2px; border-radius: 2px; font-weight: 600; }
+
+    /* 結果表格 */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; color: #334155; font-weight: 700; white-space: nowrap; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background: #e2e8f0; }
+    tr:hover { background: #f8fafc; }
+
+    /* 標籤樣式 */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .b-tender { background: #dcfce7; color: #166534; }
+    .b-cat { background: #fef3c7; color: #92400e; }
+    .b-match { background: #e0f2fe; color: #0369a1; font-size: 11px; margin-left: 6px; }
+    .b-dark-gray { background: #475569; color: #ffffff; }
+
+    .b-urgent-red { background: #dc2626; color: #ffffff; font-weight: 700; display: inline-block; margin-top: 3px; }
+    .b-warn-orange { background: #ffedd5; color: #c2410c; font-weight: 700; display: inline-block; margin-top: 3px; }
+    .normal-day { color: #64748b; font-size: 12px; display: block; margin-top: 2px; }
+
+    .money { font-weight: 600; color: #047857; white-space: nowrap; }
+    a { color: #2563eb; text-decoration: none; font-weight: 600; }
+    a:hover { text-decoration: underline; }
+
+    /* 剩 0~1 天（今天截止!!）整排實心正紅底白字高亮 */
+    tr.row-urgent { background: #dc2626 !important; color: #ffffff !important; }
+    tr.row-urgent td { border-bottom-color: #b91c1c; color: #ffffff !important; }
+    tr.row-urgent a { color: #ffffff !important; text-decoration: underline; }
+    tr.row-urgent .money { color: #fef08a !important; }
+    tr.row-urgent .b-urgent-red { background: #ffffff; color: #dc2626; }
+    tr.row-urgent .b-dark-gray { background: #334155; color: #ffffff; border: 1px solid rgba(255,255,255,0.35); }
+    tr.row-urgent mark { background: #fef08a; color: #991b1b; }
+
+    /* 分頁列 */
+    .pagination { display: none; justify-content: center; align-items: center; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #e2e8f0; font-size: 14px; font-weight: 600; color: #334155; }
+  </style>
+</head>
+<body>
+
+  <!-- 密碼鎖畫面 -->
+  <div id="lockScreen">
+    <div class="lock-card">
+      <h2>請輸入通行密碼</h2>
+      <p>驗證通過後即可進入系統</p>
+      <input type="password" id="passInput" placeholder="請輸入密碼" onkeydown="if(event.key==='Enter') checkPass()" />
+      <button type="button" onclick="checkPass()">確認進入</button>
+      <div id="lockErr" class="lock-err"></div>
+    </div>
+  </div>
+
+  <!-- 主系統畫面 -->
+  <div id="mainApp" class="container">
+    <h1>政府採購標案搜尋工具</h1>
+
+    <!-- 第一行：廣泛搜尋 -->
+    <div class="toggle-block broad-style">
+      <input type="checkbox" id="chkBroad" class="master-chk" />
+      <label for="chkBroad" class="master-title">廣泛搜尋</label>
+      <span class="master-hint">最少輸入一個字</span>
+
+      <div class="collapse-body">
+        <div class="row">
+          <input type="text" id="broadInput" class="grow" placeholder="請輸入關鍵字（最少 1 個字，多詞可用空白鍵隔開）..." oninput="updateFilterLockState()" onkeydown="if(event.key==='Enter') runBroadSearch()" />
+          <button type="button" class="btn-blue" id="broadBtn" onclick="runBroadSearch()">廣泛搜尋</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第二行：精準搜尋 -->
+    <div class="toggle-block">
+      <input type="checkbox" id="chkExact" class="master-chk" />
+      <label for="chkExact" class="master-title">精準搜尋</label>
+      <span class="master-hint">最少輸入一個字</span>
+
+      <div class="collapse-body">
+        <div class="row">
+          <input type="text" id="exactNameInput" class="grow" placeholder="請輸入關鍵字（最少 1 個字；標題或內頁內容有包含任一字詞即符合，若廣泛搜尋已填字此格可免填）..." oninput="updateFilterLockState()" onkeydown="if(event.key==='Enter') runExactSearch()" />
+          <button type="button" class="btn-dark" id="exactBtn" onclick="runExactSearch()">精準搜尋</button>
+          <button type="button" class="btn-ghost" onclick="clearExactFilters()">重設條件</button>
+        </div>
+
+        <div id="exactFilterSection" class="filter-section locked">
+          <div class="filter-row">
+            <span class="filter-label">性質：</span>
+            <div class="chk-group">
+              <label><input type="checkbox" name="catFilter" value="財務,財物" onchange="handleFilterCheckbox(this)" /> 財務</label>
+              <label><input type="checkbox" name="catFilter" value="勞務" onchange="handleFilterCheckbox(this)" /> 勞務</label>
+              <label><input type="checkbox" name="catFilter" value="工程" onchange="handleFilterCheckbox(this)" /> 工程</label>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <span class="filter-label">狀態：</span>
+            <div class="chk-group">
+              <label><input type="checkbox" name="statusFilter" value="公開" onchange="handleFilterCheckbox(this)" /> 公開</label>
+              <label><input type="checkbox" name="statusFilter" value="限制" onchange="handleFilterCheckbox(this)" /> 限制</label>
+              <label><input type="checkbox" name="statusFilter" value="決標" onchange="handleFilterCheckbox(this)" /> 決標</label>
+              <label><input type="checkbox" name="statusFilter" value="廢標" onchange="handleFilterCheckbox(this)" /> 廢標</label>
+              <label><input type="checkbox" name="statusFilter" value="已截止" onchange="handleFilterCheckbox(this)" /> 已截止</label>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <span class="filter-label">金額：</span>
+            <div class="chk-group">
+              <label><input type="checkbox" name="budgetTier" value="0-150000" onchange="applyBudgetTier(this)" /> 15萬元以下</label>
+              <label><input type="checkbox" name="budgetTier" value="100000-150000" onchange="applyBudgetTier(this)" /> 10~15萬</label>
+              <label><input type="checkbox" name="budgetTier" value="0-100000" onchange="applyBudgetTier(this)" /> 10萬以下</label>
+              <label><input type="checkbox" id="chkCustomBudget" name="budgetTier" value="custom" onchange="applyBudgetTier(this)" /> 填入金額</label>
+              <input type="number" id="minBudget" class="num-short" placeholder="最低金額" onfocus="guardFilterFocus(this)" oninput="onManualBudgetInput(this)" />
+              <span>～</span>
+              <input type="number" id="maxBudget" class="num-short" placeholder="最高金額" onfocus="guardFilterFocus(this)" oninput="onManualBudgetInput(this)" />
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <span class="filter-label">日期：</span>
+            <div class="chk-group">
+              <span>起始日</span>
+              <input type="date" id="deadlineStart" class="date-short" onfocus="guardFilterFocus(this)" onchange="handleFilterInput(this)" oninput="handleFilterInput(this)" />
+              <span>～</span>
+              <span>結束日</span>
+              <input type="date" id="deadlineEnd" class="date-short" onfocus="guardFilterFocus(this)" onchange="handleFilterInput(this)" oninput="handleFilterInput(this)" />
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <span class="filter-label">縣市(機關)：</span>
+            <div class="chk-group">
+              <label><input type="checkbox" name="cityFilter" value="台北,臺北" onchange="handleFilterCheckbox(this)" /> 台北</label>
+              <label><input type="checkbox" name="cityFilter" value="新北" onchange="handleFilterCheckbox(this)" /> 新北</label>
+              <label><input type="checkbox" name="cityFilter" value="基隆" onchange="handleFilterCheckbox(this)" /> 基隆</label>
+              <label><input type="checkbox" name="cityFilter" value="桃園" onchange="handleFilterCheckbox(this)" /> 桃園</label>
+              <label><input type="checkbox" name="cityFilter" value="新竹" onchange="handleFilterCheckbox(this)" /> 新竹</label>
+              <label><input type="checkbox" name="cityFilter" value="苗栗" onchange="handleFilterCheckbox(this)" /> 苗栗</label>
+              <label><input type="checkbox" name="cityFilter" value="台中,臺中" onchange="handleFilterCheckbox(this)" /> 台中</label>
+              <label><input type="checkbox" name="cityFilter" value="彰化" onchange="handleFilterCheckbox(this)" /> 彰化</label>
+              <label><input type="checkbox" name="cityFilter" value="南投" onchange="handleFilterCheckbox(this)" /> 南投</label>
+              <label><input type="checkbox" name="cityFilter" value="雲林" onchange="handleFilterCheckbox(this)" /> 雲林</label>
+              <label><input type="checkbox" name="cityFilter" value="嘉義" onchange="handleFilterCheckbox(this)" /> 嘉義</label>
+              <label><input type="checkbox" name="cityFilter" value="台南,臺南" onchange="handleFilterCheckbox(this)" /> 台南</label>
+              <label><input type="checkbox" name="cityFilter" value="高雄" onchange="handleFilterCheckbox(this)" /> 高雄</label>
+              <label><input type="checkbox" name="cityFilter" value="屏東" onchange="handleFilterCheckbox(this)" /> 屏東</label>
+              <label><input type="checkbox" name="cityFilter" value="宜蘭" onchange="handleFilterCheckbox(this)" /> 宜蘭</label>
+              <label><input type="checkbox" name="cityFilter" value="花蓮" onchange="handleFilterCheckbox(this)" /> 花蓮</label>
+              <label><input type="checkbox" name="cityFilter" value="台東,臺東" onchange="handleFilterCheckbox(this)" /> 台東</label>
+              <label><input type="checkbox" name="cityFilter" value="澎湖,金門,連江" onchange="handleFilterCheckbox(this)" /> 離島</label>
+              <button type="button" class="btn-mini" onclick="toggleAllCities(true)">全選</button>
+              <button type="button" class="btn-mini" onclick="toggleAllCities(false)">清除</button>
+              <input type="text" id="unitInput" class="unit-input" placeholder="招標機關（例如：台電、市政府）" onfocus="guardFilterFocus(this)" oninput="handleFilterInput(this)" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div id="status" class="status">請先勾選上方「廣泛搜尋」或「精準搜尋」開始查詢。</div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <div id="statsBox" class="stats" style="display:none;"></div>
+        <button type="button" class="btn-green" id="exportBtn" onclick="exportCSV()" style="display:none;">匯出本頁 Excel (CSV)</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" onclick="sortBy('deadline')">截止日期 ↕</th>
+            <th>狀態</th>
+            <th>性質</th>
+            <th class="sortable" onclick="sortBy('budget')">金額 ↕</th>
+            <th>機構</th>
+            <th>標案</th>
+          </tr>
+        </thead>
+        <tbody id="resultBody"></tbody>
+      </table>
+    </div>
+
+    <div id="paginationBar" class="pagination">
+      <button type="button" class="btn-page" id="prevPageBtn" onclick="changePage(-1)">← 上一頁</button>
+      <span id="pageInfo">第 1 頁 / 共 1 頁</span>
+      <button type="button" class="btn-page" id="nextPageBtn" onclick="changePage(1)">下一頁 →</button>
+    </div>
+  </div>
+
+  <script>
+    // ======== 【在這裡修改你的密碼】把引號內的 1234 改成你想要的密碼即可 ========
+    const SITE_PASSWORD = "0602";
+    // =========================================================================
+
+    function unlockUI() {
+      document.getElementById('lockScreen').style.display = 'none';
+      document.getElementById('mainApp').style.display = 'block';
+      document.title = '政府採購標案搜尋工具';
+    }
+
+    function checkPass() {
+      const val = document.getElementById('passInput').value;
+      if (val === SITE_PASSWORD) {
+        sessionStorage.setItem('pcc_unlocked', '1');
+        unlockUI();
+      } else {
+        document.getElementById('lockErr').textContent = '密碼錯誤，請重新輸入';
+        document.getElementById('passInput').value = '';
+        document.getElementById('passInput').focus();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (sessionStorage.getItem('pcc_unlocked') === '1') {
+        unlockUI();
+      } else {
+        document.getElementById('passInput').focus();
+      }
+    });
+
+    const PAGE_SIZE = 50;
+    const FETCH_PAGES = 2;
+    let allRecords = [];
+    let currentFiltered = [];
+    let currentPage = 1;
+    let highlightKeywords = [];
+    let sortKey = 'deadline';
+    let sortAsc = true;
+    let isLoadingPage = false;
+    let lastSearchedKey = '';
+
+    function hasAnyKeyword() {
+      const broadVal = document.getElementById('broadInput').value.trim();
+      const exactVal = document.getElementById('exactNameInput').value.trim();
+      return broadVal.length >= 1 || exactVal.length >= 1;
+    }
+
+    function updateFilterLockState() {
+      const section = document.getElementById('exactFilterSection');
+      if (hasAnyKeyword()) {
+        section.classList.remove('locked');
+      } else {
+        section.classList.add('locked');
+      }
+    }
+
+    function alertMissingKeyword() {
+      alert('請先在「廣泛搜尋」或「精準搜尋」輸入最少一個字，才能選擇精準篩選條件！');
+    }
+
+    function handleFilterCheckbox(el) {
+      if (!hasAnyKeyword()) {
+        el.checked = false;
+        alertMissingKeyword();
+        return;
+      }
+      onFilterChanged();
+    }
+
+    function guardFilterFocus(el) {
+      if (!hasAnyKeyword()) {
+        el.blur();
+        alertMissingKeyword();
+      }
+    }
+
+    function handleFilterInput(el) {
+      if (!hasAnyKeyword()) {
+        el.value = '';
+        alertMissingKeyword();
+        return;
+      }
+      onFilterChanged();
+    }
+
+    function cleanCategory(rawCat) {
+      if (!rawCat) return '未標示';
+      const clean = String(rawCat).replace(/<[^>]+>/g, '').trim();
+      if (!clean || clean === '-') return '未標示';
+      if (clean.includes('工程')) return '工程類';
+      if (clean.includes('財物') || clean.includes('財務')) return '財物類';
+      if (clean.includes('勞務')) return '勞務類';
+      return '未標示';
+    }
+
+    function getDaysLeft(deadlineISO) {
+      if (!deadlineISO) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(deadlineISO + 'T00:00:00');
+      return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function applyBudgetTier(el) {
+      if (!hasAnyKeyword()) {
+        el.checked = false;
+        alertMissingKeyword();
+        return;
+      }
+      document.querySelectorAll('input[name="budgetTier"]').forEach(cb => {
+        if (cb !== el) cb.checked = false;
+      });
+      const minEl = document.getElementById('minBudget');
+      const maxEl = document.getElementById('maxBudget');
+
+      if (!el.checked) {
+        minEl.value = '';
+        maxEl.value = '';
+      } else if (el.value === 'custom') {
+        minEl.focus();
+      } else {
+        const [min, max] = el.value.split('-');
+        minEl.value = min;
+        maxEl.value = max;
+      }
+      onFilterChanged();
+    }
+
+    function onManualBudgetInput(el) {
+      if (!hasAnyKeyword()) {
+        el.value = '';
+        alertMissingKeyword();
+        return;
+      }
+      document.querySelectorAll('input[name="budgetTier"]').forEach(cb => {
+        cb.checked = (cb.id === 'chkCustomBudget');
+      });
+      onFilterChanged();
+    }
+
+    function toggleAllCities(checked) {
+      if (!hasAnyKeyword()) {
+        alertMissingKeyword();
+        return;
+      }
+      document.querySelectorAll('input[name="cityFilter"]').forEach(cb => cb.checked = checked);
+      onFilterChanged();
+    }
+
+    async function onFilterChanged() {
+      if (allRecords.length === 0) return;
+      currentPage = 1;
+      await renderCurrentView();
+    }
+
+    async function clearExactFilters() {
+      document.getElementById('exactNameInput').value = '';
+      document.getElementById('unitInput').value = '';
+      document.querySelectorAll('input[name="catFilter"]').forEach(el => el.checked = false);
+      document.querySelectorAll('input[name="statusFilter"]').forEach(el => el.checked = false);
+      document.querySelectorAll('input[name="budgetTier"]').forEach(el => el.checked = false);
+      document.querySelectorAll('input[name="cityFilter"]').forEach(el => el.checked = false);
+      document.getElementById('minBudget').value = '';
+      document.getElementById('maxBudget').value = '';
+      document.getElementById('deadlineStart').value = '';
+      document.getElementById('deadlineEnd').value = '';
+      updateFilterLockState();
+
+      highlightKeywords = document.getElementById('broadInput').value.trim().split(/\s+/).filter(Boolean);
+      sortKey = 'deadline';
+      sortAsc = true;
+      currentPage = 1;
+      if (allRecords.length > 0) {
+        await renderCurrentView();
+      }
+    }
+
+    async function runBroadSearch() {
+      const raw = document.getElementById('broadInput').value.trim();
+      if (raw.length < 1) {
+        alert('廣泛搜尋最少請輸入一個字！');
+        return;
+      }
+      const keywords = [...new Set(raw.split(/\s+/).filter(Boolean))];
+      highlightKeywords = keywords;
+      sortKey = 'deadline';
+      sortAsc = true;
+      await fetchFromAPI(keywords);
+    }
+
+    async function runExactSearch() {
+      const exactRaw = document.getElementById('exactNameInput').value.trim();
+      const broadRaw = document.getElementById('broadInput').value.trim();
+      const bothChecked = document.getElementById('chkBroad').checked && document.getElementById('chkExact').checked;
+
+      if (exactRaw.length < 1 && !(bothChecked && broadRaw.length >= 1)) {
+        if (broadRaw.length >= 1 && !document.getElementById('chkBroad').checked) {
+          alert('精準搜尋最少請輸入一個字（或同時勾選上方「廣泛搜尋」沿用關鍵字）！');
+        } else {
+          alert('精準搜尋最少請輸入一個字！');
+        }
+        return;
+      }
+
+      sortKey = 'deadline';
+      sortAsc = true;
+
+      if (exactRaw.length >= 1) {
+        const exactWords = [...new Set(exactRaw.split(/\s+/).filter(Boolean))];
+        highlightKeywords = exactWords;
+        const keySig = exactWords.join('|');
+        if (allRecords.length > 0 && lastSearchedKey === keySig) {
+          currentPage = 1;
+          await renderCurrentView();
+        } else {
+          await fetchFromAPI(exactWords);
+        }
+      } else {
+        const broadWords = [...new Set(broadRaw.split(/\s+/).filter(Boolean))];
+        highlightKeywords = broadWords;
+        const keySig = broadWords.join('|');
+        if (allRecords.length > 0 && lastSearchedKey === keySig) {
+          currentPage = 1;
+          await renderCurrentView();
+        } else {
+          await fetchFromAPI(broadWords);
+        }
+      }
+    }
+
+    function normalizeRecordItem(item) {
+      return {
+        ...item,
+        detailLoaded: false,
+        officialUrl: '',
+        fullContentText: '',
+        budgetNum: null,
+        budgetText: '未公開',
+        deadlineISO: '',
+        deadlineText: '',
+        categoryText: cleanCategory(item.brief?.category),
+        wayText: '-',
+        locationText: ''
+      };
+    }
+
+    async function fetchFromAPI(keywords) {
+      const broadBtn = document.getElementById('broadBtn');
+      const exactBtn = document.getElementById('exactBtn');
+      const statusEl = document.getElementById('status');
+
+      broadBtn.disabled = true;
+      exactBtn.disabled = true;
+      allRecords = [];
+      currentFiltered = [];
+      currentPage = 1;
+      lastSearchedKey = keywords.join('|');
+      document.getElementById('resultBody').innerHTML = '';
+      document.getElementById('exportBtn').style.display = 'none';
+      document.getElementById('statsBox').style.display = 'none';
+      document.getElementById('paginationBar').style.display = 'none';
+
+      const recordMap = new Map();
+
+      try {
+        for (const kw of keywords) {
+          for (let page = 1; page <= FETCH_PAGES; page++) {
+            statusEl.textContent = `正在搜尋「${kw}」（第 ${page} / ${FETCH_PAGES} 頁）...`;
+            const url = `https://pcc-api.openfun.app/api/searchbytitle?query=${encodeURIComponent(kw)}&page=${page}`;
+            const res = await fetch(url);
+            if (!res.ok) break;
+            const data = await res.json();
+            if (!data.records || data.records.length === 0) break;
+
+            for (const item of data.records) {
+              const key = `${item.unit_id}_${item.job_number}_${item.date}_${item.brief?.type || ''}`;
+              if (!recordMap.has(key)) {
+                recordMap.set(key, normalizeRecordItem(item));
+              }
+            }
+            if (page >= (data.total_pages || 1)) break;
+          }
+        }
+
+        allRecords = Array.from(recordMap.values()).sort((a, b) => b.date - a.date);
+        await renderCurrentView();
+      } catch (err) {
+        statusEl.textContent = '抓取資料時發生錯誤，請確認網路連線後再試。';
+        console.error(err);
+      } finally {
+        broadBtn.disabled = false;
+        exactBtn.disabled = false;
+      }
+    }
+
+    async function loadDetailsForRecords(recordsToLoad, labelPrefix = '') {
+      const unloaded = recordsToLoad.filter(r => !r.detailLoaded);
+      if (unloaded.length === 0) return;
+
+      const statusEl = document.getElementById('status');
+      const prevBtn = document.getElementById('prevPageBtn');
+      const nextBtn = document.getElementById('nextPageBtn');
+      isLoadingPage = true;
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+
+      for (let i = 0; i < unloaded.length; i++) {
+        const r = unloaded[i];
+        statusEl.textContent = `${labelPrefix}正在讀取明細（截止日、性質、金額）：第 ${i + 1} / ${unloaded.length} 筆...`;
+        try {
+          const url = `https://pcc-api.openfun.app/api/tender?unit_id=${encodeURIComponent(r.unit_id)}&job_number=${encodeURIComponent(r.job_number)}`;
+          const res = await fetch(url);
+          if (res.ok) {
+            const json = await res.json();
+            const records = json.records || [];
+            const matchedRec = records.find(x => x.date === r.date) || records[records.length - 1];
+            const d = matchedRec?.detail || {};
+
+            const rawUrl = matchedRec?.url || d['url'] || '';
+            if (rawUrl && String(rawUrl).includes('pcc.gov.tw')) {
+              r.officialUrl = String(rawUrl).replace(/^http:\/\//i, 'https://');
+            }
+
+            r.fullContentText = Object.values(d)
+              .map(v => typeof v === 'string' ? v.replace(/<[^>]+>/g, ' ') : JSON.stringify(v))
+              .join(' ')
+              .toLowerCase();
+
+            const rawCat =
+              d['採購資料:標的分類'] ||
+              d['已公告資料:標的分類'] ||
+              d['採購資料:採購性質'] ||
+              d['決標資料:標的分類'] ||
+              r.brief?.category ||
+              '';
+            r.categoryText = cleanCategory(rawCat);
+
+            const way = d['招標資料:招標方式'] || d['已公告資料:招標方式'] || d['採購資料:招標方式'] || '-';
+            r.wayText = way.replace(/<[^>]+>/g, '').trim();
+
+            const rawBudget = d['採購資料:預算金額'] || d['已公告資料:預算金額'] || d['決標資料:總決標金額'] || d['決標資料:底價金額'] || '';
+            const numMatch = String(rawBudget).replace(/,/g, '').match(/\d+/);
+            if (numMatch) {
+              r.budgetNum = parseInt(numMatch[0], 10);
+              r.budgetText = '$' + r.budgetNum.toLocaleString('zh-TW');
+            } else {
+              r.budgetText = '未公開';
+            }
+
+            const rawDeadline = d['領投開標:截止投標'] || d['已公告資料:截止投標'] || '';
+            if (rawDeadline) {
+              r.deadlineText = rawDeadline.replace(/<[^>]+>/g, '').trim();
+              const m = r.deadlineText.match(/(\d{2,3})\/(\d{1,2})\/(\d{1,2})/);
+              if (m) {
+                const year = parseInt(m[1], 10) + 1911;
+                const month = m[2].padStart(2, '0');
+                const day = m[3].padStart(2, '0');
+                r.deadlineISO = `${year}-${month}-${day}`;
+              }
+            }
+
+            const addr = d['機關資料:機關地址'] || '';
+            const loc = d['其他:履約地點'] || d['採購資料:履約地點'] || '';
+            r.locationText = `${addr} ${loc}`.trim();
+          }
+        } catch (e) {
+          console.warn('明細略過:', e);
+        }
+        r.detailLoaded = true;
+      }
+
+      isLoadingPage = false;
+    }
+
+    async function changePage(delta) {
+      if (isLoadingPage) return;
+      const totalPages = Math.max(1, Math.ceil(currentFiltered.length / PAGE_SIZE));
+      const targetPage = currentPage + delta;
+      if (targetPage < 1 || targetPage > totalPages) return;
+      currentPage = targetPage;
+      await renderCurrentView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function sortBy(key) {
+      if (isLoadingPage) return;
+      if (sortKey === key) {
+        sortAsc = !sortAsc;
+      } else {
+        sortKey = key;
+        sortAsc = (key === 'deadline');
+      }
+      currentPage = 1;
+      await renderCurrentView();
+    }
+
+    function highlightText(text, keywords) {
+      if (!text || !keywords || keywords.length === 0) return text;
+      let escaped = text.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      keywords.forEach(kw => {
+        if (!kw) return;
+        const safeKw = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        escaped = escaped.replace(new RegExp(`(${safeKw})`, 'gi'), '<mark>$1</mark>');
+      });
+      return escaped;
+    }
+
+    function isRecordEnded(record) {
+      const type = record.brief?.type || '';
+      const diff = getDaysLeft(record.deadlineISO);
+      if (type.includes('決標') || type.includes('無法決標') || type.includes('廢標')) return true;
+      if (diff !== null && diff < 0) return true;
+      return false;
+    }
+
+    function getDeadlineHTML(record) {
+      if (isRecordEnded(record)) {
+        return '<span class="badge b-dark-gray">已結束</span>';
+      }
+
+      const diff = getDaysLeft(record.deadlineISO);
+      if (diff !== null) {
+        if (diff <= 1) {
+          return `${record.deadlineText}<br><span class="badge b-urgent-red">（今天截止!!）</span>`;
+        }
+        if (diff <= 5) {
+          return `${record.deadlineText}<br><span class="badge b-warn-orange">（剩 ${diff} 天）</span>`;
+        }
+        return `${record.deadlineText}<span class="normal-day">（剩 ${diff} 天）</span>`;
+      }
+
+      if (record.deadlineText) return record.deadlineText;
+      return '<span class="badge b-dark-gray">已結束</span>';
+    }
+
+    function normalizeUnitKeyword(kw) {
+      if (kw === '台電') return ['台電', '台灣電力', '臺灣電力'];
+      if (kw === '中油') return ['中油', '台灣中油', '臺灣中油'];
+      if (kw === '台水') return ['台水', '台灣自來水', '臺灣自來水'];
+      if (kw === '台鐵') return ['台鐵', '臺鐵', '台灣鐵路', '臺灣鐵路'];
+      return [kw];
+    }
+
+    function filterRecords() {
+      const exactWords = document.getElementById('exactNameInput').value.trim().split(/\s+/).filter(Boolean);
+      const unitWords = document.getElementById('unitInput').value.trim().split(/\s+/).filter(Boolean);
+      const cats = Array.from(document.querySelectorAll('input[name="catFilter"]:checked')).flatMap(el => el.value.split(','));
+      const statuses = Array.from(document.querySelectorAll('input[name="statusFilter"]:checked')).map(el => el.value);
+      const cities = Array.from(document.querySelectorAll('input[name="cityFilter"]:checked')).flatMap(el => el.value.split(','));
+      const minBudget = parseFloat(document.getElementById('minBudget').value);
+      const maxBudget = parseFloat(document.getElementById('maxBudget').value);
+      const dStart = document.getElementById('deadlineStart').value;
+      const dEnd = document.getElementById('deadlineEnd').value;
+
+      return allRecords.filter(r => {
+        const title = (r.brief?.title || '').toLowerCase();
+        const content = r.fullContentText || '';
+        const type = (r.brief?.type || '').toLowerCase();
+        const unit = (r.unit_name || r.unit_id || '').toLowerCase();
+        const cat = (r.categoryText || '').toLowerCase();
+        const way = (r.wayText || '').toLowerCase();
+        const loc = (r.locationText || '').toLowerCase();
+        const diff = getDaysLeft(r.deadlineISO);
+
+        r._matchSource = '';
+        if (exactWords.length > 0) {
+          const inTitle = exactWords.some(w => title.includes(w.toLowerCase()));
+          const inContent = exactWords.some(w => content.includes(w.toLowerCase()));
+          if (!inTitle && !inContent) return false;
+          if (inTitle && inContent) r._matchSource = '標題＋內文';
+          else if (inTitle) r._matchSource = '標題符合';
+          else r._matchSource = '內文符合';
+        }
+
+        if (cats.length > 0 && !cats.some(c => cat.includes(c.toLowerCase()))) return false;
+
+        if (statuses.length > 0) {
+          const matchStatus = statuses.some(st => {
+            if (st === '公開') return way.includes('公開');
+            if (st === '限制') return way.includes('限制');
+            if (st === '決標') return type.includes('決標') && !type.includes('無法決標');
+            if (st === '廢標') return type.includes('無法決標') || type.includes('廢標') || content.includes('廢標');
+            if (st === '已截止') return diff !== null && diff < 0;
+            return false;
+          });
+          if (!matchStatus) return false;
+        }
+
+        if (!isNaN(minBudget) && (r.budgetNum === null || r.budgetNum < minBudget)) return false;
+        if (!isNaN(maxBudget) && (r.budgetNum === null || r.budgetNum > maxBudget)) return false;
+
+        if (dStart && (!r.deadlineISO || r.deadlineISO < dStart)) return false;
+        if (dEnd && (!r.deadlineISO || r.deadlineISO > dEnd)) return false;
+
+        if (cities.length > 0) {
+          const place = unit + ' ' + loc;
+          if (!cities.some(c => place.includes(c.toLowerCase()))) return false;
+        }
+        if (unitWords.length > 0) {
+          const matchUnit = unitWords.some(uw => {
+            const aliases = normalizeUnitKeyword(uw);
+            return aliases.some(a => unit.includes(a.toLowerCase()));
+          });
+          if (!matchUnit) return false;
+        }
+
+        return true;
+      });
+    }
+
+    function compareByUrgency(a, b) {
+      const endedA = isRecordEnded(a);
+      const endedB = isRecordEnded(b);
+      const diffA = getDaysLeft(a.deadlineISO);
+      const diffB = getDaysLeft(b.deadlineISO);
+
+      const isActiveA = !endedA && diffA !== null && diffA >= 0;
+      const isActiveB = !endedB && diffB !== null && diffB >= 0;
+
+      if (isActiveA && isActiveB) {
+        if (diffA !== diffB) return diffA - diffB;
+        return (b.date || 0) - (a.date || 0);
+      }
+      if (isActiveA && !isActiveB) return -1;
+      if (!isActiveA && isActiveB) return 1;
+
+      return (b.date || 0) - (a.date || 0);
+    }
+
+    async function renderCurrentView() {
+      const tbody = document.getElementById('resultBody');
+      const statusEl = document.getElementById('status');
+      const exportBtn = document.getElementById('exportBtn');
+      const statsBox = document.getElementById('statsBox');
+      const pageBar = document.getElementById('paginationBar');
+
+      if (allRecords.length === 0) return;
+
+      await loadDetailsForRecords(allRecords, '載入並依截止日排序中，');
+
+      let filtered = filterRecords();
+
+      filtered.sort((a, b) => {
+        if (sortKey === 'budget') {
+          const va = a.budgetNum ?? -1;
+          const vb = b.budgetNum ?? -1;
+          if (va < vb) return sortAsc ? -1 : 1;
+          if (va > vb) return sortAsc ? 1 : -1;
+          return 0;
+        }
+        const cmp = compareByUrgency(a, b);
+        return sortAsc ? cmp : -cmp;
+      });
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+
+      currentFiltered = filtered;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      const pageBudgetSum = pageItems.reduce((sum, r) => sum + (r.budgetNum || 0), 0);
+      statsBox.style.display = 'block';
+      statsBox.textContent = `符合總數：${filtered.length} 筆 ｜ 本頁公開預算加總：$${pageBudgetSum.toLocaleString('zh-TW')}`;
+
+      statusEl.textContent = `共抓取 ${allRecords.length} 筆資料，符合 ${filtered.length} 筆（依截止日緊急程度排序，每頁 ${PAGE_SIZE} 筆，目前第 ${currentPage} / ${totalPages} 頁）`;
+
+      if (filtered.length === 0) {
+        exportBtn.style.display = 'none';
+        pageBar.style.display = 'none';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:24px;">查無符合條件的標案，可調整條件或點選「重設條件」。</td></tr>';
+        return;
+      }
+
+      exportBtn.style.display = 'inline-block';
+      pageBar.style.display = totalPages > 1 ? 'flex' : 'none';
+      document.getElementById('pageInfo').textContent = `第 ${currentPage} 頁 / 共 ${totalPages} 頁（每頁 ${PAGE_SIZE} 筆）`;
+      document.getElementById('prevPageBtn').disabled = (currentPage <= 1);
+      document.getElementById('nextPageBtn').disabled = (currentPage >= totalPages);
+
+      const exactWords = document.getElementById('exactNameInput').value.trim().split(/\s+/).filter(Boolean);
+      const kwForHighlight = exactWords.length > 0 ? exactWords : highlightKeywords;
+
+      tbody.innerHTML = pageItems.map(r => {
+        const title = r.brief?.title || '（無標題）';
+        const type = r.brief?.type || '未知';
+        const unit = r.unit_name || r.unit_id || '';
+        const diff = getDaysLeft(r.deadlineISO);
+        const ended = isRecordEnded(r);
+
+        const isUrgentRow = (!ended && diff !== null && diff >= 0 && diff <= 1);
+        const rowClass = isUrgentRow ? ' class="row-urgent"' : '';
+
+        const statusBadgeClass = ended ? 'b-dark-gray' : 'b-tender';
+
+        const catIsUnlabeled = (!r.categoryText || r.categoryText === '未標示');
+        const catBadge = catIsUnlabeled
+          ? '<span class="badge b-dark-gray">未標示</span>'
+          : `<span class="badge b-cat">${r.categoryText}</span>`;
+
+        const moneyCell = r.budgetNum !== null
+          ? `<td class="money">${r.budgetText}</td>`
+          : `<td><span class="badge b-dark-gray">未公開</span></td>`;
+
+        const fallbackUrl = `https://openfunltd.github.io/pcc-viewer/tender.html?unit_id=${encodeURIComponent(r.unit_id)}&job_number=${encodeURIComponent(r.job_number)}`;
+        const detailUrl = r.officialUrl || fallbackUrl;
+        const matchBadge = r._matchSource ? `<span class="badge b-match">${r._matchSource}</span>` : '';
+
+        return `
+          <tr${rowClass}>
+            <td style="white-space:nowrap;">${getDeadlineHTML(r)}</td>
+            <td><span class="badge ${statusBadgeClass}">${type}</span></td>
+            <td>${catBadge}</td>
+            ${moneyCell}
+            <td>${unit}</td>
+            <td><a href="${detailUrl}" target="_blank" rel="noopener">${highlightText(title, kwForHighlight)}</a>${matchBadge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportCSV() {
+      if (currentFiltered.length === 0) return;
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = currentFiltered.slice(startIdx, startIdx + PAGE_SIZE);
+      const headers = ['截止日期', '狀態', '性質', '金額', '機構', '標案名稱', '標案連結'];
+      const rows = pageItems.map(r => {
+        const fallbackUrl = `https://openfunltd.github.io/pcc-viewer/tender.html?unit_id=${encodeURIComponent(r.unit_id)}&job_number=${encodeURIComponent(r.job_number)}`;
+        const detailUrl = r.officialUrl || fallbackUrl;
+        const dlText = isRecordEnded(r) ? '已結束' : (r.deadlineText || '已結束');
+        return [
+          dlText,
+          r.brief?.type || '',
+          r.categoryText || '未標示',
+          r.budgetNum !== null ? r.budgetNum : '未公開',
+          r.unit_name || r.unit_id || '',
+          r.brief?.title || '',
+          detailUrl
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `採購標案清單_第${currentPage}頁_${new Date().toISOString().slice(0,10)}.csv`;
+      link.click();
+    }
+  </script>
+</body>
